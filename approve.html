@@ -191,6 +191,9 @@
           <button id="tab-pre" class="tab-btn" onclick="switchTab('pre')">
             Pre-Approved Numbers <span id="pre-count" class="badge">0</span>
           </button>
+          <button id="tab-logins" class="tab-btn" onclick="switchTab('logins')">
+            Login Activity <span id="logins-count" class="badge">0</span>
+          </button>
           <button id="tab-settings" class="tab-btn" onclick="switchTab('settings')">
             <i class="fas fa-gear"></i> Admin Login
           </button>
@@ -219,6 +222,13 @@
           </button>
         </div>
         <div id="pre-list" class="user-list"></div>
+      </div>
+
+      <div id="logins-panel" class="card" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <div style="font-size:13px;color:var(--muted);">Showing latest 100 customer logins &amp; auto-logins in real time</div>
+        </div>
+        <div id="logins-list" class="user-list"></div>
       </div>
 
       <div id="settings-panel" class="card" style="display:none;">
@@ -261,6 +271,7 @@
     var whitelistData = {};
     var whitelistInfo = {};
     var preApprovedData = {};
+    var loginActivityData = {};
     var didInitialPreSync = false;
     var loadedWhitelistInfo = false;
     var loadedPreApproved = false;
@@ -356,6 +367,10 @@
         syncExistingApprovedMobiles();
         renderLists();
       });
+      db.ref('users').limitToLast(100).on('value', function(snap) {
+        loginActivityData = snap.val() || {};
+        renderLists();
+      });
     }
 
     function syncExistingApprovedMobiles() {
@@ -386,10 +401,12 @@
       document.getElementById('tab-pending').classList.toggle('active', tab === 'pending');
       document.getElementById('tab-approved').classList.toggle('active', tab === 'approved');
       document.getElementById('tab-pre').classList.toggle('active', tab === 'pre');
+      document.getElementById('tab-logins').classList.toggle('active', tab === 'logins');
       document.getElementById('tab-settings').classList.toggle('active', tab === 'settings');
       document.getElementById('pending-panel').style.display = tab === 'pending' ? 'block' : 'none';
       document.getElementById('approved-panel').style.display = tab === 'approved' ? 'block' : 'none';
       document.getElementById('pre-panel').style.display = tab === 'pre' ? 'block' : 'none';
+      document.getElementById('logins-panel').style.display = tab === 'logins' ? 'block' : 'none';
       document.getElementById('settings-panel').style.display = tab === 'settings' ? 'block' : 'none';
     }
 
@@ -674,6 +691,48 @@
               '<button class="btn btn-sm" style="background:rgba(59,130,246,0.16);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);" onclick="togglePreTier(\'' + esc(mob) + '\', \'' + nextTier + '\')"><i class="fas fa-repeat"></i> Make ' + (nextTier === 'retail' ? 'Retail' : 'Wholesale') + '</button>' +
               '<button class="btn btn-approve btn-sm" onclick="editPreApprovedName(\'' + esc(mob) + '\')"><i class="fas fa-pen"></i> Edit Name</button>' +
               '<button class="btn btn-reject btn-sm" onclick="removePreApproved(\'' + esc(mob) + '\')"><i class="fas fa-trash"></i> Remove</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      // Login Activity (newest first)
+      var loginKeys = Object.keys(loginActivityData).filter(function(k) {
+        var u = loginActivityData[k];
+        if (!u || typeof u !== 'object') return false;
+        if (!q) return true;
+        return (u.name || '').toLowerCase().includes(q) ||
+               (u.mobile || '').toLowerCase().includes(q) ||
+               (u.uid || '').toLowerCase().includes(q) ||
+               (u.deviceInfo || '').toLowerCase().includes(q);
+      });
+      loginKeys.sort(function(a, b) {
+        return (loginActivityData[b].timestamp || 0) - (loginActivityData[a].timestamp || 0);
+      });
+      document.getElementById('logins-count').textContent = Object.keys(loginActivityData).length;
+      var loginsEl = document.getElementById('logins-list');
+      if (loginKeys.length === 0) {
+        loginsEl.innerHTML = '<div class="empty">No customer login activity yet.</div>';
+      } else {
+        loginsEl.innerHTML = loginKeys.map(function(k) {
+          var u = loginActivityData[k];
+          var isAuto = (u.loginType === 'auto');
+          var typeBadge = isAuto
+            ? '<span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.16);color:#cbd5e1;border:1px solid rgba(148,163,184,0.3);">AUTO LOGIN</span>'
+            : '<span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(34,197,94,0.16);color:#86efac;border:1px solid rgba(34,197,94,0.3);">MANUAL LOGIN</span>';
+          var tier = (u.tier === 'retail') ? 'RETAIL' : 'WHOLESALE';
+          var tierBadge = (u.tier === 'retail')
+            ? '<span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(245,158,11,0.35);">RETAIL</span>'
+            : '<span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(59,130,246,0.18);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);">WHOLESALE</span>';
+          return '<div class="user-row">' +
+            '<div class="user-info">' +
+              '<h3>' + esc(u.name || 'Unknown') + ' ' + typeBadge + ' ' + tierBadge + '</h3>' +
+              '<div class="user-meta">' +
+                '<span><i class="fas fa-phone"></i> ' + esc(u.mobile || 'N/A') + '</span>' +
+                '<span><i class="fas fa-laptop"></i> ' + esc(u.deviceInfo || 'Unknown device') + '</span>' +
+                '<span><i class="fas fa-clock"></i> ' + esc(formatTime(u.timestamp)) + '</span>' +
+              '</div>' +
+              (u.uid ? '<div class="user-uid">UID: ' + esc(u.uid) + '</div>' : '') +
             '</div>' +
           '</div>';
         }).join('');
