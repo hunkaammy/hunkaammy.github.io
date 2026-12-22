@@ -4088,7 +4088,7 @@
             window.currentUserTier = (tSnap.val() === 'retail') ? 'retail' : 'wholesale';
             if (window.applyUserTierPricing) window.applyUserTierPricing();
             attachTierListener(uid);
-            loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: window.currentUserTier, deviceId: devId, deviceInfo: info.label, timestamp: firebase.database.ServerValue.TIMESTAMP })
+            loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: window.currentUserTier, deviceId: devId, deviceInfo: info.label, loginType: 'manual', timestamp: firebase.database.ServerValue.TIMESTAMP })
               .then(() => {
                 localStorage.setItem('name', name);
                 localStorage.setItem('mobile', mobile);
@@ -4185,7 +4185,7 @@
                           recordDeviceActivity(name, mobile);
                           attachTierListener(uid);
                           showContent(name);
-                          loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: tier, deviceId: devId, timestamp: firebase.database.ServerValue.TIMESTAMP, loginType: 'auto' }).catch(e => console.error(e));
+                          loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: tier, deviceId: devId, deviceInfo: info.label, timestamp: firebase.database.ServerValue.TIMESTAMP, loginType: 'auto' }).catch(e => console.error(e));
                           attachWhitelistRevokeListener(uid, mobile);
                         });
                       });
@@ -4211,7 +4211,7 @@
                   recordDeviceActivity(name, mobile);
                   localStorage.setItem('approved_mobile', mobile);
                   showContent(name);
-                  loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: window.currentUserTier, deviceId: devId, timestamp: firebase.database.ServerValue.TIMESTAMP, loginType: 'auto' }).catch(e => console.error(e));
+                  loginDb.ref('users').push({ uid: uid, name: name, mobile: mobile, tier: window.currentUserTier, deviceId: devId, deviceInfo: info.label, timestamp: firebase.database.ServerValue.TIMESTAMP, loginType: 'auto' }).catch(e => console.error(e));
                   attachWhitelistRevokeListener(uid, mobile);
                 });
               });
@@ -5317,6 +5317,11 @@
         $scope.submitData = function(image) {
           try {
             if (!image) return;
+            var custMobile = (localStorage.getItem('mobile') || '').trim();
+            if (!window.isUserWhitelistedReady || !/^[6-9]\d{9}$/.test(custMobile)) {
+              alert('Access not verified. Please log in with an approved mobile number.');
+              return;
+            }
             var baseId    = image.$id || image.name.replace(/[^a-zA-Z0-9]/g, '');
             var uniqueId  = $scope.dynamicField2Value.replace(/[^a-zA-Z0-9]/g, '') + '-' + baseId;
             var recordRef = submitDb.child(uniqueId);
@@ -5330,6 +5335,7 @@
             recordRef.set({
               field1: image.url,
               field2: $scope.dynamicField2Value,
+              customerMobile: custMobile,
               field3: image.field3,
               productName: image.name,
               productPrice: image.price,
