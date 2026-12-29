@@ -314,6 +314,10 @@
                           class="hidden px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition cursor-pointer">
                     CLEAR
                   </button>
+                  <button type="button" onclick="setGeminiApiKeyInDb()" title="Set Gemini API Key (stored in Firebase)"
+                          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 text-xs font-bold transition cursor-pointer">
+                    KEY
+                  </button>
                 </div>
                 <div id="imageSearchStatus" class="hidden mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-600">
                   <img id="imageSearchThumb" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" src="" alt="" />
@@ -1155,19 +1159,24 @@
 
     let cachedGeminiApiKey = '';
     function initGeminiKey() {
-      const fallbackKey = 'AIzaSyC2vOAIsuhfzOGL-4AYo3Uj3iUGiHVM_V4';
-      database.ref('admin_config/geminiApiKey').once('value').then((snap) => {
-        const val = snap.exists() && snap.val() ? String(snap.val()).trim() : '';
-        if (val && val.startsWith('AIza')) {
-          cachedGeminiApiKey = val;
-        } else {
-          cachedGeminiApiKey = fallbackKey;
-          database.ref('admin_config/geminiApiKey').set(fallbackKey).catch(() => {});
-        }
-      }).catch(() => {
-        cachedGeminiApiKey = fallbackKey;
+      database.ref('admin_config/geminiApiKey').on('value', (snap) => {
+        cachedGeminiApiKey = (snap.exists() && snap.val()) ? String(snap.val()).trim() : '';
       });
     }
+
+    window.setGeminiApiKeyInDb = function() {
+      const next = prompt('Paste your Google AI Studio Gemini API key (stored securely in Firebase, NOT in HTML):', '');
+      if (next === null) return;
+      const k = next.trim();
+      if (!k) return;
+      database.ref('admin_config/geminiApiKey').set(k).then(() => {
+        cachedGeminiApiKey = k;
+        cachedGeminiModel = '';
+        alert('Gemini API key saved in Firebase!');
+      }).catch((err) => {
+        alert('Failed to save key: ' + err.message);
+      });
+    };
 
     function fileToResizedBase64(file, maxDim = 512) {
       return new Promise((resolve, reject) => {
@@ -1275,7 +1284,11 @@
       try {
         const { dataUrl, base64, mimeType } = await fileToResizedBase64(file);
         thumbEl.src = dataUrl;
-        const apiKey = cachedGeminiApiKey || 'AIzaSyC2vOAIsuhfzOGL-4AYo3Uj3iUGiHVM_V4';
+        const apiKey = cachedGeminiApiKey;
+        if (!apiKey) {
+          textEl.textContent = 'No Gemini API key set. Click the KEY button to paste your new Google AI Studio key.';
+          return;
+        }
 
         // Stage 1: Send unique catalog product names so Gemini picks exact matching titles + keywords
         const uniqueNames = Array.from(new Set(products.map(p => (p.data && p.data.name ? p.data.name.trim() : '')).filter(Boolean)));
