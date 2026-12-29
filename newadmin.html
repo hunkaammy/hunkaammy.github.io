@@ -229,7 +229,12 @@
                <svg class="w-6 h-6 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
             </div>
             <div class="text-slate-700 font-bold">DROP IMAGES HERE</div>
-            <div class="text-slate-500 text-sm mt-1">OR CLICK TO BROWSE</div>
+            <div class="text-slate-500 text-sm mt-1">OR CLICK TO BROWSE / CTRL+V TO PASTE</div>
+            <button type="button" onclick="pasteImagesFromClipboard(event)"
+                    class="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-brand-50 text-brand-600 border border-brand-200 text-xs font-bold shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+              PASTE IMAGE
+            </button>
           </div>
           <div class="preview mt-5 grid grid-cols-2 gap-3" id="preview"></div>
           <input type="file" id="imageInput" class="hidden" accept="image/*" multiple />
@@ -285,6 +290,35 @@
                     <option value="date-desc">SORT BY: NEWEST FIRST</option>
                     <option value="size-desc">SORT BY: LARGEST SIZE FIRST</option>
                  </select>
+              </div>
+              <div class="pt-2 border-t border-slate-200/80">
+                <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">SEARCH BY IMAGE (GEMINI AI)</div>
+                <div class="flex flex-wrap gap-2">
+                  <input id="imageSearchInput" type="file" accept="image/*" class="hidden" />
+                  <input id="cameraSearchInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <button type="button" onclick="document.getElementById('imageSearchInput').click()"
+                          class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    UPLOAD PHOTO
+                  </button>
+                  <button type="button" onclick="document.getElementById('cameraSearchInput').click()"
+                          class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    CAMERA
+                  </button>
+                  <button type="button" onclick="searchByClipboardImage()"
+                          class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-sm transition cursor-pointer">
+                    PASTE PHOTO
+                  </button>
+                  <button id="clearImageSearchBtn" type="button" onclick="clearImageSearch()"
+                          class="hidden px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition cursor-pointer">
+                    CLEAR
+                  </button>
+                </div>
+                <div id="imageSearchStatus" class="hidden mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-600">
+                  <img id="imageSearchThumb" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" src="" alt="" />
+                  <div id="imageSearchText" class="leading-snug font-medium"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -598,6 +632,56 @@
 
     setupDropZone(imageDropZone, imageInput, true);
     setupDropZone(videoDropZone, videoInput, false);
+
+    window.pasteImagesFromClipboard = async function(e) {
+      if (e) e.stopPropagation();
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          alert('Click anywhere on the page and press Ctrl+V to paste an image.');
+          return;
+        }
+        const items = await navigator.clipboard.read();
+        const files = [];
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const ext = imgType.split('/')[1] || 'png';
+            files.push(new File([blob], `pasted_${Date.now()}_${files.length + 1}.${ext}`, { type: imgType }));
+          }
+        }
+        if (files.length) {
+          handleFiles(files, true);
+        } else {
+          alert('No image found in clipboard. Copy an image or screenshot first.');
+        }
+      } catch (err) {
+        console.warn('Clipboard read error:', err);
+        alert('Browser blocked clipboard button access. Just press Ctrl+V on the page to paste!');
+      }
+    };
+
+    window.addEventListener('paste', (e) => {
+      const loginOverlay = document.getElementById('newadmin-login-overlay');
+      if (loginOverlay && loginOverlay.style.display !== 'none') return;
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd || !cd.items) return;
+      const files = [];
+      for (let i = 0; i < cd.items.length; i++) {
+        const it = cd.items[i];
+        if (it.kind === 'file' && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) {
+            const ext = (f.type.split('/')[1] || 'png');
+            files.push(new File([f], f.name || `pasted_${Date.now()}_${files.length + 1}.${ext}`, { type: f.type }));
+          }
+        }
+      }
+      if (files.length) {
+        e.preventDefault();
+        handleFiles(files, true);
+      }
+    });
 
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
@@ -925,6 +1009,19 @@
     let prevNameQuery = '';
     let prevCodeQuery = '';
     let prevSortVal = '';
+    let aiImageSearchKeywords = null;
+    let aiVisualRankMap = null;
+
+    function scoreProductByKeywords(name, keywords) {
+      if (!name || !keywords || !keywords.length) return 0;
+      const lower = name.toLowerCase();
+      let score = 0;
+      for (const kw of keywords) {
+        if (!kw) continue;
+        if (lower.includes(kw)) score += (kw.includes(' ') ? 3 : 2);
+      }
+      return score;
+    }
 
     function batchRenderGallery(nameQuery = '', partyCodeQuery = '') {
       const fragment = document.createDocumentFragment();
@@ -939,13 +1036,29 @@
         prevSortVal = sortVal;
       }
 
-      const filteredProducts = products.filter(({ data }) => {
+      let filteredProducts = products.filter(({ key, data }) => {
         const nameMatch = !nameLower || (data.name && data.name.toLowerCase().includes(nameLower));
         const partyCodeMatch = !partyCodeLower || (data.partyCode && data.partyCode.toLowerCase() === partyCodeLower);
-        return nameMatch && partyCodeMatch;
+        if (!nameMatch || !partyCodeMatch) return false;
+        if (aiVisualRankMap && Object.keys(aiVisualRankMap).length > 0) {
+          return aiVisualRankMap[key] !== undefined;
+        }
+        if (aiImageSearchKeywords && aiImageSearchKeywords.length) {
+          return scoreProductByKeywords(data.name, aiImageSearchKeywords) > 0;
+        }
+        return true;
       });
 
-      if (sortVal === 'size-desc') {
+      if (aiVisualRankMap && Object.keys(aiVisualRankMap).length > 0) {
+        filteredProducts.sort((a, b) => (aiVisualRankMap[a.key] ?? 999) - (aiVisualRankMap[b.key] ?? 999));
+      } else if (aiImageSearchKeywords && aiImageSearchKeywords.length) {
+        filteredProducts.sort((a, b) => {
+          const sa = scoreProductByKeywords(a.data.name, aiImageSearchKeywords);
+          const sb = scoreProductByKeywords(b.data.name, aiImageSearchKeywords);
+          if (sb !== sa) return sb - sa;
+          return (b.data.date ? new Date(b.data.date).getTime() : 0) - (a.data.date ? new Date(a.data.date).getTime() : 0);
+        });
+      } else if (sortVal === 'size-desc') {
         filteredProducts.sort((a, b) => {
            const sizeA = parseFloat(a.data.sizeKB) || 0;
            const sizeB = parseFloat(b.data.sizeKB) || 0;
@@ -1040,6 +1153,276 @@
       } catch(e) {}
     })();
 
+    let cachedGeminiApiKey = '';
+    function initGeminiKey() {
+      const fallbackKey = 'AIzaSyC2vOAIsuhfzOGL-4AYo3Uj3iUGiHVM_V4';
+      database.ref('admin_config/geminiApiKey').once('value').then((snap) => {
+        const val = snap.exists() && snap.val() ? String(snap.val()).trim() : '';
+        if (val && val.startsWith('AIza')) {
+          cachedGeminiApiKey = val;
+        } else {
+          cachedGeminiApiKey = fallbackKey;
+          database.ref('admin_config/geminiApiKey').set(fallbackKey).catch(() => {});
+        }
+      }).catch(() => {
+        cachedGeminiApiKey = fallbackKey;
+      });
+    }
+
+    function fileToResizedBase64(file, maxDim = 512) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          const dataUrl = c.toDataURL('image/jpeg', 0.8);
+          resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+        img.src = url;
+      });
+    }
+
+    let cachedGeminiModel = '';
+    async function getCandidateGeminiModels(apiKey) {
+      if (cachedGeminiModel) return [cachedGeminiModel];
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error((json && json.error && json.error.message) || ('ListModels HTTP ' + res.status));
+      }
+      const models = (json.models || []).filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        m.name && !/embedding|imagen|aqa|tts|audio|image/i.test(m.name)
+      );
+      const rank = (name) => {
+        if (/gemini-3\.5-flash-lite/i.test(name)) return 0;
+        if (/gemini-3.*flash/i.test(name)) return 1;
+        if (/flash-lite/i.test(name)) return 2;
+        if (/gemini-3/i.test(name)) return 3;
+        if (/flash/i.test(name)) return 4;
+        return 5;
+      };
+      models.sort((a, b) => rank(a.name) - rank(b.name));
+      const names = models.map(m => m.name);
+      if (!names.length) throw new Error('No generateContent Gemini model available for this API key.');
+      return names;
+    }
+
+    async function callGeminiParts(parts, apiKey) {
+      const body = JSON.stringify({ contents: [{ parts }] });
+      const candidates = await getCandidateGeminiModels(apiKey);
+      let lastErr = '';
+      for (const modelName of candidates) {
+        const ep = `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        const json = await res.json();
+        if (!res.ok) {
+          lastErr = (json && json.error && json.error.message) || ('HTTP ' + res.status);
+          continue;
+        }
+        cachedGeminiModel = modelName;
+        return json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+      throw new Error(lastErr || 'No working Gemini model found.');
+    }
+
+    async function urlToSmallBase64(url, maxDim = 256) {
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) throw new Error('Fetch failed');
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(objUrl);
+          resolve(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Image decode failed')); };
+        img.src = objUrl;
+      });
+    }
+
+    async function runImageSearch(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const statusBox = document.getElementById('imageSearchStatus');
+      const thumbEl = document.getElementById('imageSearchThumb');
+      const textEl = document.getElementById('imageSearchText');
+      const clearBtn = document.getElementById('clearImageSearchBtn');
+      statusBox.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+      aiVisualRankMap = null;
+      aiImageSearchKeywords = null;
+      textEl.textContent = 'Stage 1: Identifying toy & finding candidates...';
+
+      try {
+        const { dataUrl, base64, mimeType } = await fileToResizedBase64(file);
+        thumbEl.src = dataUrl;
+        const apiKey = cachedGeminiApiKey || 'AIzaSyC2vOAIsuhfzOGL-4AYo3Uj3iUGiHVM_V4';
+
+        // Stage 1: Send unique catalog product names so Gemini picks exact matching titles + keywords
+        const uniqueNames = Array.from(new Set(products.map(p => (p.data && p.data.name ? p.data.name.trim() : '')).filter(Boolean)));
+        const nameListText = uniqueNames.slice(0, 600).join(' | ');
+        const kwPrompt = 'Look carefully at the exact product in this photo (note: a small plastic organizer/carry box with hair bands/clips is a hair band / rubber band / hair accessories set, NOT a school backpack or kids bag). From this list of catalog product names, pick up to 8 exact product names that best match this item, plus 5 short keywords. Return ONLY JSON: {"exactNames":["NAME1","NAME2"],"keywords":["kw1","kw2"]}. Catalog names: ' + nameListText;
+        const raw = await callGeminiParts([{ text: kwPrompt }, { inlineData: { mimeType, data: base64 } }], apiKey);
+        const match = raw.match(/\{[\s\S]*\}/);
+        let kws = [];
+        let exactNames = [];
+        if (match) {
+          try {
+            const parsed = JSON.parse(match[0]);
+            if (Array.isArray(parsed.exactNames)) exactNames = parsed.exactNames.map(n => String(n).toLowerCase().trim()).filter(Boolean);
+            if (Array.isArray(parsed.keywords)) kws = parsed.keywords.map(k => String(k).toLowerCase().trim()).filter(Boolean);
+          } catch (e) {}
+        }
+        if (!kws.length && !exactNames.length) {
+          kws = raw.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 8);
+        }
+        aiImageSearchKeywords = kws;
+
+        // Score products: exactNames match gets top priority (+50), then keyword matches
+        const scored = products
+          .map(p => {
+            const nm = (p.data && p.data.name ? p.data.name.toLowerCase().trim() : '');
+            let s = scoreProductByKeywords(nm, kws);
+            const exactIdx = exactNames.findIndex(en => nm === en || nm.includes(en) || en.includes(nm));
+            if (exactIdx !== -1) s += (100 - exactIdx * 5);
+            return { p, s };
+          })
+          .filter(x => x.s > 0)
+          .sort((a, b) => {
+            if (b.s !== a.s) return b.s - a.s;
+            const aOut = a.p.data && a.p.data.outOfStock ? 1 : 0;
+            const bOut = b.p.data && b.p.data.outOfStock ? 1 : 0;
+            if (aOut !== bOut) return aOut - bOut;
+            const da = a.p.data && a.p.data.date ? new Date(a.p.data.date).getTime() : 0;
+            const db = b.p.data && b.p.data.date ? new Date(b.p.data.date).getTime() : 0;
+            return db - da;
+          });
+
+        if (scored.length > 0) {
+          const preRank = {};
+          scored.forEach((x, idx) => { preRank[x.p.key] = idx; });
+          aiVisualRankMap = preRank;
+        }
+
+        let usedVisualCompare = false;
+        let visualExactCount = 0;
+        const topCandidates = scored.slice(0, 32).map(x => x.p);
+
+        if (topCandidates.length > 1) {
+          textEl.textContent = `Visually comparing top ${topCandidates.length} product photos...`;
+          const loaded = [];
+          await Promise.all(topCandidates.map(async (prod) => {
+            try {
+              if (!prod.data || !prod.data.url) return;
+              const b64 = await urlToSmallBase64(prod.data.url, 384);
+              loaded.push({ key: prod.key, name: prod.data.name || '', b64 });
+            } catch (e) {}
+          }));
+
+          if (loaded.length > 1) {
+            const parts = [
+              { text: 'The FIRST image is the QUERY product photo. After it are ' + loaded.length + ' numbered catalog photos (#0 to #' + (loaded.length - 1) + '). Visually compare the exact item shape, compartments, stickers, colors, and design. Put in "exact" ONLY photos that show the EXACT SAME product (whether identical photo or same item from a different angle/lighting). Do NOT put different products in "exact". Put close alternatives in "similar". Return ONLY JSON: {"exact":[0,2],"similar":[4]}.' },
+              { inlineData: { mimeType, data: base64 } }
+            ];
+            loaded.forEach((c, idx) => {
+              parts.push({ text: 'Catalog #' + idx + ' (' + c.name + '):' });
+              parts.push({ inlineData: { mimeType: 'image/jpeg', data: c.b64 } });
+            });
+            const rawRank = await callGeminiParts(parts, apiKey);
+            const rMatch = rawRank.match(/\{[\s\S]*\}/);
+            if (rMatch) {
+              try {
+                const parsedRank = JSON.parse(rMatch[0]);
+                const exactList = Array.isArray(parsedRank.exact) ? parsedRank.exact : [];
+                const simList = Array.isArray(parsedRank.similar) ? parsedRank.similar : (Array.isArray(parsedRank.matches) ? parsedRank.matches : []);
+                const chosen = exactList.length > 0 ? exactList : simList;
+                const rankMap = {};
+                chosen.forEach((idx, pos) => {
+                  const item = loaded[Number(idx)];
+                  if (item && rankMap[item.key] === undefined) rankMap[item.key] = pos;
+                });
+                if (Object.keys(rankMap).length > 0) {
+                  aiVisualRankMap = rankMap;
+                  usedVisualCompare = true;
+                  visualExactCount = exactList.length;
+                }
+              } catch (e) {}
+            }
+          }
+        }
+
+        currentGalleryLimit = 24;
+        batchRenderGallery(nameSearchInput.value, partyCodeSearchInput.value);
+        if (usedVisualCompare) {
+          textEl.textContent = visualExactCount > 0
+            ? `Exact visual match: ${Object.keys(aiVisualRankMap).length} photo(s) of this product found!`
+            : `No exact match — showing ${Object.keys(aiVisualRankMap).length} closest similar product(s).`;
+        } else if (exactNames.length && aiVisualRankMap) {
+          textEl.textContent = `Matched: ${exactNames.slice(0, 3).join(', ')} (${Object.keys(aiVisualRankMap).length} items)`;
+        } else {
+          const count = products.filter(p => scoreProductByKeywords(p.data && p.data.name, kws) > 0).length;
+          textEl.textContent = `Keywords: ${kws.join(', ')} (${count} matches)`;
+        }
+      } catch (err) {
+        console.error('Gemini Vision error:', err);
+        textEl.textContent = 'Image search error: ' + err.message;
+      }
+    }
+
+    window.clearImageSearch = function() {
+      aiImageSearchKeywords = null;
+      aiVisualRankMap = null;
+      document.getElementById('imageSearchInput').value = '';
+      document.getElementById('cameraSearchInput').value = '';
+      document.getElementById('imageSearchStatus').classList.add('hidden');
+      document.getElementById('clearImageSearchBtn').classList.add('hidden');
+      currentGalleryLimit = 12;
+      batchRenderGallery(nameSearchInput.value, partyCodeSearchInput.value);
+    };
+
+    window.searchByClipboardImage = async function() {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const t = item.types.find(x => x.startsWith('image/'));
+          if (t) {
+            const blob = await item.getType(t);
+            runImageSearch(new File([blob], 'search.png', { type: t }));
+            return;
+          }
+        }
+        alert('No image in clipboard. Copy a photo first.');
+      } catch (e) {
+        alert('Clipboard blocked. Click UPLOAD PHOTO to pick an image.');
+      }
+    };
+
+    document.getElementById('imageSearchInput').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) runImageSearch(e.target.files[0]);
+    });
+    document.getElementById('cameraSearchInput').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) runImageSearch(e.target.files[0]);
+    });
+
     window.newadminSignIn = function() {
       const errEl = document.getElementById('na-login-err');
       const uidBox = document.getElementById('na-uid-box');
@@ -1066,6 +1449,7 @@
             }
           } catch(e) {}
           document.getElementById('newadmin-login-overlay').style.display = 'none';
+          initGeminiKey();
           startProductsListener();
         })
         .catch((err) => {
